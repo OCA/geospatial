@@ -169,12 +169,19 @@ export class GeoengineRenderer extends Component {
         const backgroundLayers = backgrounds.map((background) => {
             switch (background.raster_type) {
                 case "osm": {
+                    const osmOptions = {};
+                    if (background.url) {
+                        const urls = background.url.split(",");
+                        if (urls.length > 0) {
+                            osmOptions.url = urls[0];
+                        }
+                    }
                     return new ol.layer.Tile({
                         title: background.name,
                         visible: !background.overlay,
                         type: "base",
                         opacity: background.opacity,
-                        source: new ol.source.OSM(),
+                        source: new ol.source.OSM(osmOptions),
                     });
                 }
                 case "wmts": {
