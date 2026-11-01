@@ -4,6 +4,8 @@ import geojson
 from shapely import wkt
 from shapely.geometry import shape
 
+from odoo.exceptions import AccessError
+from odoo.fields import Domain
 from odoo.orm.model_classes import add_to_registry
 from odoo.tests.common import TransactionCase
 
@@ -442,6 +444,152 @@ class TestModel(TransactionCase):
         )
         self.assertEqual(len(result.ids), 5)
 
+    def test_search_indirect_value_equal_to_table_name(self):
+        """A sub-domain value equal to the related table name is a plain value."""
+        result = self.env["retail.machine"].search(
+            [
+                (
+                    "the_point",
+                    "geo_intersect",
+                    {"dummy.zip.the_geom": [("name", "=", "dummy_zip")]},
+                )
+            ]
+        )
+        self.assertFalse(result)
+
+    def test_search_indirect_with_geo_sub_condition(self):
+        """A direct geo condition inside an indirect sub-domain uses its alias."""
+        retails = self.env["retail.machine"]
+        zip_item = self.env["dummy.zip"].search([("name", "ilike", "1169")])
+        expected = retails.search(
+            [
+                (
+                    "the_point",
+                    "geo_intersect",
+                    {"dummy.zip.the_geom": [("id", "=", zip_item.id)]},
+                )
+            ]
+        )
+        result = retails.search(
+            [
+                (
+                    "the_point",
+                    "geo_intersect",
+                    {
+                        "dummy.zip.the_geom": [
+                            ("the_geom", "geo_contains", expected[0].the_point.wkt)
+                        ]
+                    },
+                )
+            ]
+        )
+        self.assertEqual(result, expected)
+
+    def test_search_indirect_empty_sub_domain(self):
+        """An empty sub-domain matches against all the related records."""
+        retails = self.env["retail.machine"]
+        zip_ids = self.env["dummy.zip"].search([]).ids
+        result = retails.search(
+            [("the_point", "geo_intersect", {"dummy.zip.the_geom": []})]
+        )
+        expected = retails.search(
+            [
+                (
+                    "the_point",
+                    "geo_intersect",
+                    {"dummy.zip.the_geom": [("id", "in", zip_ids)]},
+                )
+            ]
+        )
+        self.assertTrue(result)
+        self.assertEqual(result, expected)
+
+    def test_search_invalid_geo_value(self):
+        """Invalid geo values are reported as ValueError, not as SQL errors."""
+        retails = self.env["retail.machine"]
+        for value in ({}, {"no.such.model.field": []}, "not a geometry"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                retails.search([("the_point", "geo_intersect", value)])
+
+    def test_search_operator_stays_case_sensitive(self):
+        """Adding the geo operators keeps the core operator validation."""
+        with self.assertRaises(ValueError):
+            self.env["retail.machine"].search([("name", "ILIKE", "21")])
+
+    def test_search_equal_preserves_srid(self):
+        """A direct equality uses the field SRID, as indirect equality does."""
+        retails = self.env["retail.machine"]
+        retail = retails.search([], limit=1)
+        self.assertEqual(
+            retails.search([("the_point", "geo_equal", retail.the_point.wkt)]),
+            retail,
+        )
+
+    def test_search_invalid_geo_reference(self):
+        retails = self.env["retail.machine"]
+        for key in ("", "the_geom", "dummy.zip.", "dummy.zip.name", 42):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                retails.search([("the_point", "geo_intersect", {key: []})])
+
+    def test_search_geo_operator_on_non_geo_field(self):
+        with self.assertRaises(ValueError):
+            self.env["retail.machine"].search([("name", "geo_intersect", "POINT(0 0)")])
+
+    def test_search_geo_relational_path(self):
+        """Let the ORM resolve a relational path before compiling geo SQL."""
+        retails = self.env["retail.machine"]
+        retail = retails.search([], limit=1)
+        zip_item = self.env["dummy.zip"].search([("name", "=", "1169")])
+        retail.zip_id = zip_item
+        self.assertEqual(
+            retails.search([("zip_id.the_geom", "geo_equal", zip_item.the_geom.wkt)]),
+            retail,
+        )
+
+    def test_search_indirect_active_domain(self):
+        """Domain objects and explicit active filters work in related queries."""
+        retails = self.env["retail.machine"]
+        zip_item = self.env["dummy.zip"].search([("name", "=", "1169")])
+        expected = retails.search(
+            [("the_point", "geo_intersect", zip_item.the_geom.wkt)]
+        )
+        self.assertTrue(expected)
+        zip_item.active = False
+        domain = [("the_point", "geo_intersect", {"dummy.zip.the_geom": []})]
+        self.assertFalse(retails.search(domain) & expected)
+        self.assertEqual(
+            retails.with_context(active_test=False).search(domain) & expected, expected
+        )
+        explicit = Domain("active", "=", False)
+        self.assertEqual(
+            retails.search(
+                [("the_point", "geo_intersect", {"dummy.zip.the_geom": explicit})]
+            ),
+            expected,
+        )
+
+    def test_search_indirect_requires_related_model_access(self):
+        """Related spatial records require read access, even with an empty domain."""
+        self.env["ir.access"].create(
+            {
+                "name": "retail.machine read (test)",
+                "model_id": self.env["ir.model"]._get("retail.machine").id,
+                "group_id": self.env.ref("base.group_user").id,
+                "operation": "r",
+            }
+        )
+        user = self.env["res.users"].create(
+            {
+                "name": "Geo no zip access (test)",
+                "login": "geo_no_zip_access_test",
+                "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.env["retail.machine"].with_user(user).search(
+                [("the_point", "geo_intersect", {"dummy.zip.the_geom": []})]
+            )
+
     def test_search_intersect_for_zip_1169_with_multiple_domain(self):
         retails = self.env["retail.machine"]
         result = retails.search(
@@ -720,7 +868,7 @@ class TestModel(TransactionCase):
         self.assertEqual(len(result), 2)
 
     def test_geo_search_indirect_respects_record_rules(self):
-        """Indirect geo-operator sub-queries must enforce ir.rule security.
+        """Indirect geo-operator sub-queries must enforce ir.access security.
 
         Regression test: the 19.0 migration replaced ``_apply_ir_rules`` (removed
         in 19.0) by ``_check_field_access``, which no longer applied record rules
@@ -729,33 +877,29 @@ class TestModel(TransactionCase):
         """
         model_zip = self.env["ir.model"]._get("dummy.zip")
         model_retail = self.env["ir.model"]._get("retail.machine")
-        # Test models have no ACL: grant model-level read so the access check
-        # fails on the *record rule*, not on model access.
-        self.env["ir.model.access"].create(
-            [
-                {
-                    "name": "dummy.zip read (test)",
-                    "model_id": model_zip.id,
-                    "group_id": self.env.ref("base.group_user").id,
-                    "perm_read": True,
-                },
-                {
-                    "name": "retail.machine read (test)",
-                    "model_id": model_retail.id,
-                    "group_id": self.env.ref("base.group_user").id,
-                    "perm_read": True,
-                },
-            ]
+        # Test models have no ACL: grant unconditional read on retail.machine so
+        # the access check fails on the *record rule* applied to dummy.zip, not
+        # on model access.
+        self.env["ir.access"].create(
+            {
+                "name": "retail.machine read (test)",
+                "model_id": model_retail.id,
+                "group_id": self.env.ref("base.group_user").id,
+                "operation": "r",
+            }
         )
         # Restricted user may only see the "Mollens" zip, not "Yens" (zip 1169).
+        # A single group-scoped ir.access record grants read on dummy.zip to
+        # this group, restricted to the Mollens domain (ir.model.access and
+        # ir.rule are unified into ir.access since 20.0).
         group = self.env["res.groups"].create({"name": "Geo Restricted (test)"})
-        self.env["ir.rule"].create(
+        self.env["ir.access"].create(
             {
                 "name": "Only Mollens zips (test)",
                 "model_id": model_zip.id,
-                "groups": [(6, 0, [group.id])],
-                "domain_force": "[('city', '=', 'Mollens (VD))')]",
-                "perm_read": True,
+                "group_id": group.id,
+                "operation": "r",
+                "domain": "[('city', '=', 'Mollens (VD))')]",
             }
         )
         user = self.env["res.users"].create(

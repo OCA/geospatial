@@ -9,9 +9,7 @@ from odoo.exceptions import ValidationError
 SUPPORTED_ATT = [
     "float",
     "integer",
-    "integer_big",
-    "related",
-    "function",
+    "monetary",
     "date",
     "datetime",
     "char",
@@ -19,7 +17,7 @@ SUPPORTED_ATT = [
     "selection",
 ]
 
-NUMBER_ATT = ["float", "integer", "integer_big"]
+NUMBER_ATT = ["float", "integer", "monetary"]
 
 
 class GeoVectorLayer(models.Model):
@@ -62,7 +60,7 @@ class GeoVectorLayer(models.Model):
         domain=[("ttype", "ilike", "geo_")],
     )
 
-    attribute_field_id_domain = fields.Binary(
+    attribute_field_id_domain = fields.Json(
         compute="_compute_attribute_field_id_domain", readonly=True, store=False
     )
     attribute_field_id = fields.Many2one("ir.model.fields", "Attribute field")
@@ -99,14 +97,13 @@ class GeoVectorLayer(models.Model):
     @api.constrains("geo_field_id", "model_id")
     def _check_geo_field_id(self):
         for rec in self:
-            if rec.model_id:
-                if not rec.geo_field_id.model_id == rec.model_id:
-                    raise ValidationError(
-                        self.env._(
-                            "The geo_field_id must be a field in %s model",
-                            rec.model_id.display_name,
-                        )
+            if rec.model_id and rec.geo_field_id.model_id != rec.model_id:
+                raise ValidationError(
+                    self.env._(
+                        "The geo_field_id must be a field in %s model",
+                        rec.model_id.display_name,
                     )
+                )
 
     @api.constrains("geo_repr", "attribute_field_id")
     def _check_geo_repr(self):
@@ -114,39 +111,56 @@ class GeoVectorLayer(models.Model):
             if (
                 rec.attribute_field_id
                 and rec.attribute_field_id.ttype not in NUMBER_ATT
-            ):
-                if (
+                and (
                     rec.geo_repr == "colored"
                     and rec.classification != "unique"
                     or rec.geo_repr == "proportion"
-                ):
-                    raise ValidationError(
-                        self.env._(
-                            "You need to select a numeric field",
-                        )
+                )
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "You need to select a numeric field",
                     )
+                )
+
+    @api.constrains("classification", "attribute_field_id")
+    def _check_custom_classification(self):
+        for rec in self:
+            if (
+                rec.classification == "custom"
+                and rec.attribute_field_id.ttype in NUMBER_ATT
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The custom classification uses the values of the attribute "
+                        "field as colors (e.g. #FF680A): select a field holding "
+                        "colors, not a numeric field."
+                    )
+                )
 
     @api.constrains("attribute_field_id", "geo_field_id")
     def _check_if_attribute_in_geo_field(self):
         for rec in self:
-            if rec.attribute_field_id and rec.geo_field_id:
-                if rec.attribute_field_id.model != rec.geo_field_id.model:
-                    raise ValidationError(
-                        self.env._(
-                            "You need to provide an attribute that exists in %s model",
-                            rec.geo_field_id.model_id.display_name,
-                        )
+            if (
+                rec.attribute_field_id
+                and rec.geo_field_id
+                and rec.attribute_field_id.model != rec.geo_field_id.model
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "You need to provide an attribute that exists in %s model",
+                        rec.geo_field_id.model_id.display_name,
                     )
+                )
 
     @api.depends("model_id")
     def _compute_model_view_id(self):
         for rec in self:
-            if rec.model_id:
-                for view in rec.model_id.view_ids:
-                    if view.type == "geoengine":
-                        rec.model_view_id = view
-            else:
-                rec.model_view_id = ""
+            # the geoengine view the model opens by default (lowest priority);
+            # empty when the model has none
+            rec.model_view_id = rec.model_id.view_ids.filtered(
+                lambda view: view.type == "geoengine"
+            )[:1]
 
     @api.depends("geo_field_id", "view_id")
     def _compute_model_id(self):
