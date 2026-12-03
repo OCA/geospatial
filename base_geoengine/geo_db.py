@@ -80,7 +80,7 @@ def _postgis_index_name(table, col_name):
     return f"{table}_{col_name}_gist_index"
 
 
-def create_geo_index(cr, columnname, tablename):
+def create_geo_index(cr, tablename, columnname):
     """Create the given index unless it exists."""
     indexname = _postgis_index_name(tablename, columnname)
     if sql.index_exists(cr, indexname):

@@ -163,7 +163,7 @@ class GeoField(fields.Field):
                 )
             )
         if self.gist_index:
-            create_geo_index(cr, self.name, model._table)
+            create_geo_index(cr, model._table, self.name)
         return True
 
     def update_db_column(self, model, column):
@@ -188,12 +188,12 @@ class GeoField(fields.Field):
                 self.string,
             )
             if self.gist_index:
-                create_geo_index(model._cr, self.name, model._table)
+                create_geo_index(model._cr, model._table, self.name)
             return
 
         if column["udt_name"] == self.column_type[0]:
             if self.gist_index:
-                create_geo_index(model._cr, self.name, model._table)
+                create_geo_index(model._cr, model._table, self.name)
             return
 
         self.update_geo_db_column(model)
