@@ -4,10 +4,8 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 18.0\n"
+"Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-29 13:52+0000\n"
-"PO-Revision-Date: 2026-05-29 13:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -36,6 +34,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/base_geoengine/static/src/js/widgets/domain_selector_geo_field/domain_selector_field_input_with_tags/domain_selector_field_input_with_tags.xml:0
 msgid "Add tag"
+msgstr ""
+
+#. module: base_geoengine
+#: model:ir.model.fields,field_description:base_geoengine.field_geoengine_vector_layer__attribute_field_id_domain
+msgid "Attribute Field Id Domain"
 msgstr ""
 
 #. module: base_geoengine
@@ -118,7 +121,6 @@ msgstr ""
 #. module: base_geoengine
 #. odoo-javascript
 #: code:addons/base_geoengine/static/src/js/views/geoengine/geoengine_renderer/geoengine_renderer.esm.js:0
-#, python-format
 msgid "Customize view to use Attribute Field: \"%s\""
 msgstr ""
 
@@ -157,6 +159,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_raster_layer__display_name
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_raster_layer_type__display_name
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_vector_layer__display_name
+#: model:ir.model.fields,field_description:base_geoengine.field_ir_model_fields__display_name
+#: model:ir.model.fields,field_description:base_geoengine.field_ir_ui_view__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -288,6 +292,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_raster_layer__id
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_raster_layer_type__id
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_vector_layer__id
+#: model:ir.model.fields,field_description:base_geoengine.field_ir_model_fields__id
+#: model:ir.model.fields,field_description:base_geoengine.field_ir_ui_view__id
 msgid "ID"
 msgstr ""
 
@@ -400,7 +406,7 @@ msgstr ""
 #. module: base_geoengine
 #. odoo-javascript
 #: code:addons/base_geoengine/static/src/js/views/geoengine/geoengine_arch_parser.esm.js:0
-msgid "Missing ${INFO_BOX_ATTRIBUTE} template."
+msgid "Missing ${"
 msgstr ""
 
 #. module: base_geoengine
@@ -512,7 +518,7 @@ msgstr ""
 
 #. module: base_geoengine
 #: model:ir.model.fields,field_description:base_geoengine.field_geoengine_raster_layer__params_wms
-msgid "Params Wms"
+msgid "Params WMS"
 msgstr ""
 
 #. module: base_geoengine
