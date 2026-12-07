@@ -60,6 +60,11 @@ def _condition_to_sql(
                 # We are having indirect geo_operator like (‘geom’, ‘geo_...’,
                 # {‘res.zip.poly’: [‘id’, ‘in’, [1,2,3]] })
                 ref_search = value
+                if not ref_search:
+                    raise ValueError(
+                        f"Missing geo reference for {field_expr!r}: expected "
+                        f"{{'<model>.<geo field>': <domain>}}"
+                    )
                 sub_queries = []
                 for key in ref_search:
                     i = key.rfind(".")
@@ -74,50 +79,44 @@ def _condition_to_sql(
                             f"{rel_model._name!r} in indirect geo domain key {key!r}"
                         )
                     # we compute the attributes search on spatial rel
-                    if ref_search[key]:
-                        rel_alias = (
-                            rel_model._table
-                            + "_"
-                            + "".join(random.choices(string.ascii_lowercase, k=5))
+                    rel_alias = (
+                        rel_model._table
+                        + "_"
+                        + "".join(random.choices(string.ascii_lowercase, k=5))
+                    )
+                    rel_query = where_calc(
+                        rel_model,
+                        ref_search[key],
+                        active_test=True,
+                        alias=rel_alias,
+                    )
+                    # Record rules (ir.rule) on the related model are applied
+                    # inside where_calc(), mirroring BaseModel._search().
+                    left_sql = SQL.identifier(alias, field_expr)
+                    right_sql = SQL.identifier(rel_alias, rel_col)
+                    sql_operator = GEO_SQL_OPERATORS[operator]
+                    if operator == "geo_equal":
+                        rel_query.add_where(
+                            SQL("%s %s %s", left_sql, sql_operator, right_sql)
                         )
-                        rel_query = where_calc(
-                            rel_model,
-                            ref_search[key],
-                            active_test=True,
-                            alias=rel_alias,
+                    elif operator in ("geo_greater", "geo_lesser"):
+                        rel_query.add_where(
+                            SQL(
+                                "ST_Area(%s) %s ST_Area(%s)",
+                                left_sql,
+                                sql_operator,
+                                right_sql,
+                            )
                         )
-                        # Record rules (ir.rule) on the related model are applied
-                        # inside where_calc(), mirroring BaseModel._search().
-                        if operator == "geo_equal":
-                            rel_query.add_where(
-                                f'"{alias}"."{field_expr}" {GEO_OPERATORS[operator]} '
-                                f"{rel_alias}.{rel_col}"
-                            )
-                        elif operator in ("geo_greater", "geo_lesser"):
-                            rel_query.add_where(
-                                f"ST_Area({alias}.{field_expr}) "
-                                f"{GEO_OPERATORS[operator]} "
-                                f"ST_Area({rel_alias}.{rel_col})"
-                            )
-                        else:
-                            rel_query.add_where(
-                                f'{GEO_OPERATORS[operator]}("{alias}"."{field_expr}", '
-                                f"{rel_alias}.{rel_col})"
-                            )
-
-                        subquery_sql = rel_query.subselect("1")
-                        sub_query_mogrified = (
-                            model.env.cr.mogrify(subquery_sql.code, subquery_sql.params)
-                            .decode("utf-8")
-                            .replace(f"'{rel_model._table}'", f'"{rel_model._table}"')
-                            .replace("%", "%%")
+                    else:
+                        rel_query.add_where(
+                            SQL("%s(%s, %s)", sql_operator, left_sql, right_sql)
                         )
-                        sub_queries.append(f"EXISTS({sub_query_mogrified})")
-                query_str = " AND ".join(sub_queries)
-            else:
-                query_str = get_geo_func(
-                    current_operator, operator, field_expr, value, params, model._table
-                )
+                    sub_queries.append(SQL("EXISTS%s", rel_query.subselect(SQL("1"))))
+                return SQL("(%s)", SQL(" AND ").join(sub_queries))
+            query_str = get_geo_func(
+                current_operator, operator, field_expr, value, params, alias
+            )
             return SQL(query_str, *params)
     return original___condition_to_sql(
         self,
@@ -169,17 +168,21 @@ def where_calc(model, domain, active_test=True, alias=None):
     """
     # if the object has an active field ('active', 'x_active'), filter out all
     # inactive records unless they were explicitly asked for
-    if model._active_name and active_test and model._context.get("active_test", True):
-        # the item[0] trick below works for domain items and '&'/'|'/'!'
-        # operators too
-        if not any(item[0] == model._active_name for item in domain):
-            domain = [(model._active_name, "=", 1)] + domain
+    domain = Domain(domain or [])
+    if (
+        model._active_name
+        and active_test
+        and model.env.context.get("active_test", True)
+        and not any(
+            condition.field_expr == model._active_name
+            for condition in domain.iter_conditions()
+        )
+    ):
+        domain &= Domain(model._active_name, "=", True)
 
-    query = Query(model.env, alias, model._table)
-    if domain:
-        # In Odoo 19, create Domain object and use its _to_sql method
-        domain_obj = Domain(domain)
-        optimized_domain = domain_obj.optimize_full(model)
+    query = Query(model.env, alias, model._table_sql)
+    if not domain.is_true():
+        optimized_domain = domain.optimize_full(model)
         sql_condition = optimized_domain._to_sql(model, alias, query)
         query.add_where(sql_condition)
 
