@@ -67,9 +67,14 @@ def _condition_to_sql(
                     )
                 sub_queries = []
                 for key in ref_search:
-                    i = key.rfind(".")
-                    rel_model_name = key[0:i]
-                    rel_col = key[i + 1 :]
+                    rel_model_name, _, rel_col = (
+                        key.rpartition(".") if isinstance(key, str) else ("", "", "")
+                    )
+                    if rel_model_name not in model.env:
+                        raise ValueError(
+                            f"Invalid geo reference {key!r}: expected "
+                            f"'<model>.<geo field>'"
+                        )
                     rel_model = model.env[rel_model_name]
                     # rel_col is interpolated into the SQL below: only accept
                     # the name of an actual GeoField of the related model

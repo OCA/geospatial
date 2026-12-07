@@ -930,3 +930,14 @@ class TestModel(TransactionCase):
         self.assertEqual(
             retails.search(["!", condition]), retails.search([]) - matching
         )
+
+    def test_search_invalid_geo_reference(self):
+        retails = self.env["retail.machine"]
+        for key in ("", "the_geom", "no.such.model.field", 42):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                retails.search([("the_point", "geo_intersect", {key: []})])
+
+    def test_search_invalid_geo_value(self):
+        retails = self.env["retail.machine"]
+        with self.assertRaises(ValueError):
+            retails.search([("the_point", "geo_intersect", "not a geometry")])
