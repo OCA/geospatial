@@ -66,6 +66,13 @@ def _condition_to_sql(
                     rel_model_name = key[0:i]
                     rel_col = key[i + 1 :]
                     rel_model = model.env[rel_model_name]
+                    # rel_col is interpolated into the SQL below: only accept
+                    # the name of an actual GeoField of the related model
+                    if not isinstance(rel_model._fields.get(rel_col), GeoField):
+                        raise ValueError(
+                            f"Invalid geo field {rel_col!r} on model "
+                            f"{rel_model._name!r} in indirect geo domain key {key!r}"
+                        )
                     # we compute the attributes search on spatial rel
                     if ref_search[key]:
                         rel_alias = (
