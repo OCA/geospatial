@@ -1,0 +1,4 @@
+``GEO_SQL_OPERATORS``, ``get_geo_func`` and the ``GeoOperator`` class are
+deprecated and no longer used by this module. They are kept as aliases that raise
+a ``DeprecationWarning`` and will be removed in a future version: use
+``GEO_OPERATORS`` and the domain operators directly.
