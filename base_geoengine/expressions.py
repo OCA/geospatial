@@ -61,7 +61,7 @@ def spatial_condition_sql(model, alias, field_expr, operator, value):
         # Invalid domain operands follow the ORM's ValueError convention.
         raise ValueError(f"{field_expr} is not a spatial field")  # noqa: TRY004
     model._check_field_access(field, "read")
-    left = SQL.identifier(alias, field_expr)
+    left = SQL.identifier(alias, field_expr, to_flush=field)
     sql_operator = GEO_OPERATORS[operator]
 
     def compare(right):
@@ -94,7 +94,10 @@ def spatial_condition_sql(model, alias, field_expr, operator, value):
             related._check_field_access(related._fields[related_field], "read")
             related_alias = "geo_" + uuid4().hex
             query = where_calc(related, domain, alias=related_alias)
-            query.add_where(compare(SQL.identifier(related_alias, related_field)))
+            right = SQL.identifier(
+                related_alias, related_field, to_flush=related._fields[related_field]
+            )
+            query.add_where(compare(right))
             conditions.append(SQL("EXISTS(%s)", query.subselect(SQL("1"))))
         return SQL(" AND ").join(conditions)
     if operator in ("geo_greater", "geo_lesser") and isinstance(value, int | float):
