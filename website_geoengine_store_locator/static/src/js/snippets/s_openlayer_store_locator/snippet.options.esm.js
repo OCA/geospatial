@@ -71,7 +71,10 @@ options.registry.OpenLayerStoreLocator = options.Class.extend({
     },
 
     cleanForSave() {
-        this.mapElement.innerHTML = "";
+        // Look the map up here: the onBuilt() hook only runs when the snippet
+        // is dropped, not when the editor is reopened, so this.mapElement may be undefined
+        const mapElement = this.$target[0].querySelector(".map");
+        mapElement.innerHTML = "";
     },
 });
 
