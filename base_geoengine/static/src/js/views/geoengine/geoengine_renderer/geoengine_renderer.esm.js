@@ -5,7 +5,6 @@
 /* global localStorage */
 /* global chroma */
 /* global geostats */
-/* global console */
 
 /**
  * Copyright 2023 ACSONE SA/NV
@@ -1172,7 +1171,6 @@ export class GeoengineRenderer extends Component {
                 if (label_text === false) {
                     label_text = "";
                 }
-                console.log(feature.get("attributes").id);
                 styles_map[colors[color_idx]][0].text_.text_ = label_text.toString();
                 return styles_map[colors[color_idx]];
             },
