@@ -21,7 +21,7 @@ Available addons
 ----------------
 addon | version | maintainers | summary
 --- | --- | --- | ---
-[base_geoengine](base_geoengine/) | 18.0.1.2.5 |  | Geospatial support for Odoo
+[base_geoengine](base_geoengine/) | 18.0.1.2.6 |  | Geospatial support for Odoo
 [base_geoengine_demo](base_geoengine_demo/) | 18.0.1.0.0 |  | Geo spatial support Demo
 [geoengine_partner](geoengine_partner/) | 18.0.1.0.0 |  | Geospatial support of partners
 [geospatial_plot](geospatial_plot/) | 18.0.1.0.1 |  | Efficiently plots of land and agricultural data
