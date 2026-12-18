@@ -33,7 +33,16 @@ def value_to_shape(value, use_wkb=False):
                 int(value, 16)
                 return wkb.loads(value, hex=True)
             except Exception:
-                return wkt.loads(value)
+                # not a WKB hex value -> try to load it as WKT
+                try:
+                    return wkt.loads(value)
+                except Exception as exc:
+                    # The error classes differ between Shapely versions: raise a
+                    # ValueError, as Odoo does for an invalid value in a domain
+                    raise ValueError(
+                        f"Invalid geometry value (expected WKT, WKB or GeoJSON): "
+                        f"{value!r}"
+                    ) from exc
     elif hasattr(value, "wkt"):
         if isinstance(value, BaseGeometry):
             return value

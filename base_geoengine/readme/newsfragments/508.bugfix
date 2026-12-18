@@ -1,0 +1,5 @@
+Compile the geo operators through Odoo's ``operator_optimization`` instead of
+patching the core domain methods. Searches on a relational path such as
+``("zip_id.the_geom", "geo_contains", value)`` no longer fail with "Must fully
+optimize before generating the query", and geometries changed in the same
+transaction are flushed before a geo search.
