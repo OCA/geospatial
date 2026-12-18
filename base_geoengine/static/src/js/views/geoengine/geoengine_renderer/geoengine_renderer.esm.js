@@ -5,7 +5,6 @@
 /* global localStorage */
 /* global chroma */
 /* global geostats */
-/* global console */
 
 /**
  * Copyright 2023 ACSONE SA/NV
