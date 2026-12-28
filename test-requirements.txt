@@ -1,0 +1,1 @@
+odoo-addon-base_google_map @ git+https://github.com/OCA/geospatial.git@refs/pull/515/head#subdirectory=base_google_map
