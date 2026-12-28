@@ -1,10 +1,9 @@
-import {Component, onMounted, onWillStart, useRef} from "@odoo/owl";
+import {Component, onMounted, onWillStart, signal, t, useProps} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {loadGoogleMaps} from "../views/google_map/google_maps_loader.esm";
 import {registry} from "@web/core/registry";
 import {standardFieldProps} from "@web/views/fields/standard_field_props";
 import {useInputField} from "@web/views/fields/input_field_hook";
-import {useService} from "@web/core/utils/hooks";
 
 /* global google */
 
@@ -30,27 +29,27 @@ function getComponentValue(place, type, form = "long_name") {
 
 export class GplacesAddressFormField extends Component {
     static template = "web_view_google_map.GplacesAddressFormField";
-    static props = {
+    props = useProps({
         ...standardFieldProps,
-        placeholder: {type: String, optional: true},
-        fillfields: {type: Object, optional: true},
-        lat: {type: String, optional: true},
-        lng: {type: String, optional: true},
-    };
+        placeholder: t.string().optional(),
+        fillfields: t.any().optional(),
+        lat: t.string().optional(),
+        lng: t.string().optional(),
+    });
 
     setup() {
-        this.orm = useService("orm");
-        this.input = useRef("input");
+        this.input = signal.ref();
         this.fillfields = {
             ...DEFAULT_FILLFIELDS,
             ...(this.props.fillfields || {}),
         };
         useInputField({
+            ref: this.input,
             getValue: () => this.props.record.data[this.props.name] || "",
         });
 
         onWillStart(async () => {
-            await loadGoogleMaps(this.orm);
+            await loadGoogleMaps();
         });
 
         onMounted(() => {
@@ -63,10 +62,11 @@ export class GplacesAddressFormField extends Component {
     }
 
     initAutocomplete() {
-        if (this.props.readonly || !this.input.el || !window.google?.maps?.places) {
+        const inputEl = this.input();
+        if (this.props.readonly || !inputEl || !window.google?.maps?.places) {
             return;
         }
-        this.autocomplete = new google.maps.places.Autocomplete(this.input.el, {
+        this.autocomplete = new google.maps.places.Autocomplete(inputEl, {
             types: ["address"],
             fields: ["address_components", "geometry", "formatted_address", "name"],
         });
@@ -100,7 +100,7 @@ export class GplacesAddressFormField extends Component {
             values[this.props.lng] = location.lng();
         }
         values[this.props.name] =
-            values.street || place.formatted_address || this.input.el.value;
+            values.street || place.formatted_address || this.input().value;
         await this.props.record.update(values);
     }
 }

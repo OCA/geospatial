@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <record id="view_res_partner_google_map" model="ir.ui.view">
         <field name="name">view.res.partner.google_map</field>
@@ -8,12 +8,12 @@
                 string="Google Map"
                 lat="partner_latitude"
                 lng="partner_longitude"
-                colors="blue:company_type=='person';green:company_type=='company';"
+                colors="blue:not is_company;green:is_company;"
             >
                 <field name="partner_latitude" />
                 <field name="partner_longitude" />
                 <field name="display_name" />
-                <field name="company_type" />
+                <field name="is_company" />
                 <field name="email" />
                 <field name="street" />
                 <field name="city" />

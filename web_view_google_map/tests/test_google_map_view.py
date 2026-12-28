@@ -5,6 +5,8 @@ from odoo.addons.base.tests.common import BaseCommon
 
 
 class TestGoogleMapView(BaseCommon):
+    _test_user_groups = ("base.group_system",)
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -33,6 +35,7 @@ class TestGoogleMapView(BaseCommon):
         self.assertEqual(view.model, "res.partner")
         self.assertIn("partner_latitude", view.arch)
         self.assertIn("partner_longitude", view.arch)
+        self.assertIn("is_company", view.arch)
 
     def test_partner_action_includes_google_map(self):
         action = self.env.ref("base.action_partner_form")

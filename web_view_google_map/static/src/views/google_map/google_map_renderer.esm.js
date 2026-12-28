@@ -1,4 +1,12 @@
-import {Component, onMounted, onPatched, onWillStart, useRef} from "@odoo/owl";
+import {
+    Component,
+    onMounted,
+    onPatched,
+    onWillStart,
+    signal,
+    t,
+    useProps,
+} from "@odoo/owl";
 import {MAP_THEMES} from "./map_themes.esm";
 import {evaluateBooleanExpr} from "@web/core/py_js/py";
 import {loadGoogleMaps} from "./google_maps_loader.esm";
@@ -51,14 +59,18 @@ function parseMarkerColors(colorsAttr) {
 
 export class GoogleMapRenderer extends Component {
     static template = "web_view_google_map.GoogleMapRenderer";
-    static props = {
-        "*": true,
-    };
+    props = useProps({
+        resModel: t.string(),
+        domain: t.any().optional(),
+        limit: t.any().optional(),
+        context: t.any().optional(),
+        archInfo: t.any(),
+    });
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.mapRef = useRef("mapContainer");
+        this.mapRef = signal.ref();
         this.gmap = null;
         this.markerCluster = null;
         this.markers = [];
@@ -67,7 +79,7 @@ export class GoogleMapRenderer extends Component {
         this.theme = "default";
         this.missingApiKey = false;
 
-        const archEl = normalizeArch(this.props.archInfo?.arch || this.props.arch);
+        const archEl = normalizeArch(this.props.archInfo?.arch);
         const attrs = archEl.attributes || {};
         this.fieldLat = attrs.getNamedItem("lat")?.value || "partner_latitude";
         this.fieldLng = attrs.getNamedItem("lng")?.value || "partner_longitude";
@@ -81,7 +93,7 @@ export class GoogleMapRenderer extends Component {
         );
 
         onWillStart(async () => {
-            const maps = await loadGoogleMaps(this.orm);
+            const maps = await loadGoogleMaps();
             if (!maps) {
                 this.missingApiKey = true;
                 return;
@@ -111,7 +123,7 @@ export class GoogleMapRenderer extends Component {
             res_model: "res.config.settings",
             views: [[false, "form"]],
             target: "current",
-            context: {module: "base_google_map"},
+            context: {module: "general_settings"},
         });
     }
 
@@ -152,7 +164,7 @@ export class GoogleMapRenderer extends Component {
     }
 
     initMap() {
-        const mapDiv = this.mapRef.el;
+        const mapDiv = this.mapRef();
         if (!mapDiv || !window.google?.maps) {
             return;
         }

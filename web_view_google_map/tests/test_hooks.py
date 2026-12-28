@@ -6,6 +6,8 @@ from odoo.addons.web_view_google_map.hooks import uninstall_hook
 
 
 class TestUninstallHook(BaseCommon):
+    _test_user_groups = ("base.group_system",)
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

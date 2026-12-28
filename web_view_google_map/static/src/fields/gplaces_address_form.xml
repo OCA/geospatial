@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <templates xml:space="preserve">
     <t t-name="web_view_google_map.GplacesAddressFormField">
-        <t t-if="props.readonly">
-            <span t-esc="formattedValue" />
+        <t t-if="this.props.readonly">
+            <span t-out="this.formattedValue" />
         </t>
         <t t-else="">
             <input
+                t-att-id="this.props.id"
                 class="o_input"
-                t-ref="input"
-                t-att-placeholder="props.placeholder"
-                t-att-id="props.id"
+                t-ref="this.input"
+                t-att-placeholder="this.props.placeholder"
             />
         </t>
     </t>

@@ -1,4 +1,5 @@
 import {loadJS} from "@web/core/assets";
+import {rpc} from "@web/core/network/rpc";
 
 let googleMapsPromise = null;
 
@@ -16,10 +17,9 @@ export function isUsableGoogleMapsApiKey(apiKey) {
 /**
  * Load the Google Maps JS API using keys/libraries from ir.config_parameter.
  * Parameters are managed by base_google_map.
- * @param {Object} orm - ORM service (`useService("orm")`)
  * @returns {Promise<typeof google.maps|null>} maps API, or null if no usable key
  */
-export async function loadGoogleMaps(orm) {
+export async function loadGoogleMaps() {
     if (window.google?.maps) {
         return window.google.maps;
     }
@@ -27,24 +27,12 @@ export async function loadGoogleMaps(orm) {
         return googleMapsPromise;
     }
     googleMapsPromise = (async () => {
-        const [apiKey, libraries, lang, region] = await Promise.all([
-            orm.call("ir.config_parameter", "get_param", [
-                "google.api_key_geocode",
-                "",
-            ]),
-            orm.call("ir.config_parameter", "get_param", [
-                "google.maps_libraries",
-                "geometry,places",
-            ]),
-            orm.call("ir.config_parameter", "get_param", [
-                "google.lang_localization",
-                "",
-            ]),
-            orm.call("ir.config_parameter", "get_param", [
-                "google.region_localization",
-                "",
-            ]),
-        ]);
+        const {
+            api_key: apiKey,
+            libraries,
+            lang,
+            region,
+        } = await rpc("/web_view_google_map/config");
 
         if (!isUsableGoogleMapsApiKey(apiKey)) {
             return null;

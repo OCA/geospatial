@@ -11,12 +11,12 @@ Add a `google_map` view on any model that stores latitude/longitude:
             string="Map"
             lat="partner_latitude"
             lng="partner_longitude"
-            colors="blue:company_type=='person';green:company_type=='company';"
+            colors="blue:not is_company;green:is_company;"
         >
             <field name="partner_latitude" />
             <field name="partner_longitude" />
             <field name="display_name" />
-            <field name="company_type" />
+            <field name="is_company" />
         </google_map>
     </field>
 </record>

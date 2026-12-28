@@ -24,7 +24,6 @@ export const googleMapView = {
         const archEl = normalizeArch(genericProps.arch);
         return {
             ...genericProps,
-            Renderer: GoogleMapRenderer,
             archInfo: {
                 arch: archEl,
             },
